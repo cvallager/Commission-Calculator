@@ -515,12 +515,48 @@ footer {
 
             </select>
 
-            <label class="check-row">
-                After tax
-                <input type="checkbox"
-                       id="afterTax"
-                       checked>
-            </label>
+            <hr>
+
+                <label for="currentGP">Current GP (optional)</label>
+                
+                <input type="text"
+                       id="currentGP"
+                       inputmode="decimal"
+                       autocomplete="off">
+                
+                <h3>Achieved targets (optional)</h3>
+                
+                <label class="check-row">
+                    PGA/BYOD
+                    <input type="checkbox" id="roadmapPga">
+                </label>
+                
+                <label class="check-row">
+                    FWA/VHI
+                    <input type="checkbox" id="roadmapFwa">
+                </label>
+                
+                <h3>Achieved escalators (optional)</h3>
+                
+                <label class="check-row">
+                    Accessory GP/Unit ≥ $75
+                    <input type="checkbox" id="roadmapAccessory">
+                </label>
+                
+                <label class="check-row">
+                    Protection GP/Unit ≥ $60
+                    <input type="checkbox" id="roadmapProtection">
+                </label>
+                
+                <label class="check-row">
+                    Plans &amp; Perks GP/Unit ≥ $30
+                    <input type="checkbox" id="roadmapPlans">
+                </label>
+                
+                <label class="check-row">
+                    Conversion ≥ 20%
+                    <input type="checkbox" id="roadmapConversion">
+                </label>
 
             <div id="roadmapError"
                  class="error"
@@ -1154,6 +1190,18 @@ const escalatorIDs = [
     "conversion"
 ];
 
+const roadmapTargetIDs = [
+    "roadmapPga",
+    "roadmapFwa"
+];
+
+const roadmapEscalatorIDs = [
+    "roadmapAccessory",
+    "roadmapProtection",
+    "roadmapPlans",
+    "roadmapConversion"
+];
+
 const targetNames = [
     "PGA/BYOD",
     "FWA/VHI"
@@ -1407,39 +1455,33 @@ function finalRate(base, targets, escalators) {
     function continuousCommission(
     gpCents,
     rate,
-    afterTax,
     perPaycheck
 ) {
 
     const gross = gpCents * rate / 10000;
 
-    let amount = gross;
+    const annual = gross * 12;
 
-    if (afterTax) {
+    const federalTax =
+        calculateFederalTax(annual);
 
-        const annual = gross * 12;
+    const stateTax =
+        progressiveTax(
+            annual,
+            getStateBrackets()
+        );
 
-        const federalTax =
-            calculateFederalTax(annual);
-
-        const stateTax =
-            progressiveTax(
-                annual,
-                getStateBrackets()
-            );
-
-        amount = gross - (
-            federalTax +
-            stateTax
-        ) / 12;
-
-    }
+    const amount = gross - (
+        federalTax +
+        stateTax
+    ) / 12;
 
     return perPaycheck
         ? amount / 2
         : amount;
 
 }
+    
 // GENERATE COMMISSION RESULTS
 
 function updateCommission() {
@@ -1629,40 +1671,79 @@ function animateDropdowns(container) {
 
 //GENERATE ROADMAP RESULTS
     
-function updateRoadmap() {
+    function updateRoadmap() {
 
     const rawGoal = read("goal");
-    const afterTax = $("afterTax").checked;
     const box = $("routes");
 
     box.innerHTML = "";
 
     if (!rawGoal) return;
 
-    if (
-        afterTax &&
-        getStateBrackets() === null
-    ) return;
+    if (getStateBrackets() === null) return;
 
-    const perPaycheck = $("period").value === "2";
+    const perPaycheck =
+        $("period").value === "2";
 
-const goal = round(rawGoal);
+    const goal = round(rawGoal);
+
+    const hasCurrentGP =
+        $("currentGP").value.trim() !== "";
+
+    const currentGP = hasCurrentGP
+        ? read("currentGP")
+        : 0;
+
+    if (currentGP === null) return;
+
+    const currentGPCents =
+        Math.round(currentGP * 100);
+
+    const achievedTargets =
+        roadmapTargetIDs.filter(
+            id => $(id).checked
+        ).length;
+
+    const achievedEscalators =
+        roadmapEscalatorIDs.filter(
+            id => $(id).checked
+        ).length;
+
+    const hasProgress =
+        hasCurrentGP ||
+        achievedTargets > 0 ||
+        achievedEscalators > 0;
 
     const results = [];
 
-    for (const [lo, hi, base] of tiers) {
+    for (const [tierMin, hi, base] of tiers) {
+
+        const lo = Math.max(
+            tierMin,
+            currentGPCents
+        );
+
+        if (lo > hi) continue;
 
         for (
-            let targets = 0;
+            let targets = achievedTargets;
             targets <= 2;
             targets++
         ) {
+
+            const minEscalators =
+                targets === 0
+                    ? 0
+                    : Math.min(
+                        achievedEscalators,
+                        2
+                    );
 
             const maxEscalators =
                 targets === 0 ? 0 : 2;
 
             for (
-                let escalators = 0;
+                let escalators = minEscalators;
                 escalators <= maxEscalators;
                 escalators++
             ) {
@@ -1675,74 +1756,98 @@ const goal = round(rawGoal);
 
                 if (rate === 0) continue;
 
-    const value = cents => {
+                const value = cents => {
 
-    const result = calculate(cents, rate);
+                    const result =
+                        calculate(cents, rate);
 
-    const amount = afterTax
-        ? result.net
-        : result.gross;
+                    return perPaycheck
+                        ? monthlyToPaycheck(
+                            result.net
+                        )
+                        : result.net;
 
-    return perPaycheck
-        ? monthlyToPaycheck(amount)
-        : amount;
+                };
 
-};
+                const continuous = cents =>
+                    continuousCommission(
+                        cents,
+                        rate,
+                        perPaycheck
+                    );
 
-const continuous = cents =>
-    continuousCommission(
-        cents,
-        rate,
-        afterTax,
-        perPaycheck
-    );
+                const tolerance = 0.05;
 
-const tolerance = 0.05;
+                const start = lowerBound(
+                    lo,
+                    hi,
+                    cents =>
+                        continuous(cents) >=
+                        goal - tolerance
+                );
 
-const start = lowerBound(
-    lo,
-    hi,
-    cents =>
-        continuous(cents) >=
-        goal - tolerance
-);
+                const end = Math.min(
+                    hi,
+                    lowerBound(
+                        lo,
+                        hi,
+                        cents =>
+                            continuous(cents) >=
+                            goal + tolerance
+                    )
+                );
 
-const end = Math.min(
-    hi,
-    lowerBound(
-        lo,
-        hi,
-        cents =>
-            continuous(cents) >=
-            goal + tolerance
-    )
-);
+                let best = null;
 
-let best = null;
+                for (
+                    let cents = start;
+                    cents <= end;
+                    cents++
+                ) {
 
-for (
-    let cents = start;
-    cents <= end;
-    cents++
-) {
+                    if (value(cents) >= goal) {
 
-    if (value(cents) >= goal) {
+                        best = cents;
+                        break;
 
-        best = cents;
-        break;
+                    }
 
-    }
-
-}
+                }
 
                 if (best !== null) {
 
                     results.push({
+
                         gp: best / 100,
+
+                        additionalGP:
+                            (
+                                best -
+                                currentGPCents
+                            ) / 100,
+
                         targets,
+
                         escalators,
+
+                        additionalTargets:
+                            targets -
+                            achievedTargets,
+
+                        additionalEscalators:
+                            targets === 0
+                                ? 0
+                                : Math.max(
+                                    0,
+                                    escalators -
+                                    achievedEscalators
+                                ),
+
                         rate,
-                        result: calculate(best, rate)
+
+                        result:
+                            calculate(best, rate)
+
                     });
 
                 }
@@ -1913,11 +2018,23 @@ $("goal").addEventListener("input", () => {
 
 });
 
-$("afterTax").addEventListener(
-    "change",
-    clearErrors
-);
+$("currentGP").addEventListener("input", () => {
 
+    formatCurrencyInput($("currentGP"));
+    clearErrors();
+
+});
+
+[...roadmapTargetIDs, ...roadmapEscalatorIDs]
+    .forEach(id => {
+
+        $(id).addEventListener(
+            "change",
+            clearErrors
+        );
+
+    });
+    
 $("period").addEventListener(
     "change",
     clearErrors
@@ -1980,10 +2097,7 @@ $("findRoutesButton").addEventListener("click", () => {
 
     }
 
-    if (
-        $("afterTax").checked &&
-        getStateBrackets() === null
-    ) {
+    if (getStateBrackets() === null) {
 
         showError(
             "roadmapError",
@@ -1991,6 +2105,22 @@ $("findRoutesButton").addEventListener("click", () => {
         );
 
         $("state").focus();
+
+        return;
+
+    }
+
+    if (
+        $("currentGP").value.trim() !== "" &&
+        read("currentGP") === null
+    ) {
+
+        showError(
+            "roadmapError",
+            "Enter a valid current GP amount."
+        );
+
+        $("currentGP").focus();
 
         return;
 
@@ -2064,6 +2194,15 @@ $("clearRoadmap").addEventListener("click", () => {
 
     $("goal").value = "";
 
+    $("currentGP").value = "";
+
+    [...roadmapTargetIDs, ...roadmapEscalatorIDs]
+        .forEach(id => {
+
+            $(id).checked = false;
+
+        });
+
     clearErrors();
 
 });
@@ -2083,6 +2222,18 @@ $("gp").addEventListener("keydown", event => {
 });
 
 $("goal").addEventListener("keydown", event => {
+
+    if (event.key === "Enter") {
+
+        event.preventDefault();
+
+        $("findRoutesButton").click();
+
+    }
+
+});
+
+    $("currentGP").addEventListener("keydown", event => {
 
     if (event.key === "Enter") {
 
