@@ -1424,51 +1424,82 @@ function formatCurrencyInput(input) {
 
     const original = input.value;
 
-    
-        if (
+    const cursor =
+        input.selectionStart ?? original.length;
+
+    const previousValue =
+        input.dataset.lastValidCurrency ?? "";
+
+    // ALLOW EMPTY INPUTS
+
+    if (original.trim() === "") {
+
+        input.value = "";
+        input.dataset.lastValidCurrency = "";
+
+        return;
+
+    }
+
+    // REJECT INVALID CHARACTERS
+
+    if (
         /[^0-9$.,\s]/.test(original) ||
         (original.match(/\./g) || []).length > 1 ||
         (original.match(/\$/g) || []).length > 1 ||
         original.trim().slice(1).includes("$")
     ) {
 
-        input.value = "";
+        input.value = previousValue;
+
+        const position = Math.max(
+            0,
+            Math.min(
+                cursor - 1,
+                previousValue.length
+            )
+        );
+
+        input.setSelectionRange(
+            position,
+            position
+        );
+
         return;
 
     }
-    const cursor =
-        input.selectionStart ?? original.length;
+
+    // PRESERVE CURSOR POSITION
 
     const digitsBeforeCursor = (
         original.slice(0, cursor)
                 .match(/[0-9.]/g) || []
     ).length;
 
-    let raw = original.replace(/[^0-9.]/g, "");
+    const raw = original.replace(
+        /[^0-9.]/g,
+        ""
+    );
 
     if (!raw) {
 
         input.value = "";
+        input.dataset.lastValidCurrency = "";
+
         return;
 
     }
 
-    const decimalPosition = raw.indexOf(".");
-
-    if (decimalPosition !== -1) {
-
-        raw =
-            raw.slice(0, decimalPosition + 1) +
-            raw.slice(decimalPosition + 1)
-               .replace(/\./g, "");
-
-    }
+    // FORMAT CURRENCY
 
     const parts = raw.split(".");
 
     let whole = parts[0] || "0";
 
-    whole = whole.replace(/^0+(?=\d)/, "");
+    whole = whole.replace(
+        /^0+(?=\d)/,
+        ""
+    );
 
     whole = whole.replace(
         /\B(?=(\d{3})+(?!\d))/g,
@@ -1479,11 +1510,17 @@ function formatCurrencyInput(input) {
 
     if (parts.length > 1) {
 
-        formatted += "." + parts[1].slice(0, 2);
+        formatted += "." +
+            parts[1].slice(0, 2);
 
     }
 
     input.value = formatted;
+
+    input.dataset.lastValidCurrency =
+        formatted;
+
+    // RESTORE CURSOR POSITION
 
     let count = 0;
     let position = 1;
@@ -1503,10 +1540,12 @@ function formatCurrencyInput(input) {
 
     }
 
-    input.setSelectionRange(position, position);
+    input.setSelectionRange(
+        position,
+        position
+    );
 
 }
-
 // READ NUMERIC INPUTS
 
 function read(id) {
@@ -2396,6 +2435,7 @@ $("roadmapTab").addEventListener("click", () => {
 $("clearCommission").addEventListener("click", () => {
 
     $("gp").value = "";
+    $("gp").dataset.lastValidCurrency = "";
 
     [...targetIDs, ...escalatorIDs].forEach(id => {
 
@@ -2410,8 +2450,10 @@ $("clearCommission").addEventListener("click", () => {
 $("clearRoadmap").addEventListener("click", () => {
 
     $("goal").value = "";
+    $("goal").dataset.lastValidCurrency = "";
 
     $("currentGP").value = "";
+    $("currentGP").dataset.lastValidCurrency = "";
 
     [...roadmapTargetIDs, ...roadmapEscalatorIDs]
         .forEach(id => {
@@ -2423,7 +2465,6 @@ $("clearRoadmap").addEventListener("click", () => {
     clearErrors();
 
 });
-
 // ENTER KEY SUPPORT
 
 $("gp").addEventListener("keydown", event => {
