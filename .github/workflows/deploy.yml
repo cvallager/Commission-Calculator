@@ -186,10 +186,20 @@ jobs:
               json.dumps(
                   {"version": version},
                   indent=4
-          
+              ) + "\n",
+              encoding="utf-8"
+          )
+
+          print(
+              f"Baseline version: {baseline_version}"
+          )
+
+          print(
+              f"Deployment version: {version}"
+          )
 
           PYTHON
-      
+
       - name: Upload application
         uses: actions/upload-pages-artifact@v4
         with:
