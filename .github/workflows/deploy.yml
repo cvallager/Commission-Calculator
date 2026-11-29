@@ -1,0 +1,210 @@
+name: Commission Calculator Deployment
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: commission-calculator-pages
+  cancel-in-progress: false
+
+jobs:
+
+  deploy:
+
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Generate application version
+        shell: bash
+        run: |
+          python3 <<'PYTHON'
+
+          import json
+          import re
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          def git(*args):
+              return subprocess.check_output(
+                  ["git", *args],
+                  text=True
+              ).strip()
+
+          workflow = ".github/workflows/deploy.yml"
+
+          application_files = [
+              "index.html",
+              "manifest.json",
+              "favicon.png",
+              "apple-touch-icon.png",
+              "icon-192.png",
+              "icon-512.png"
+          ]
+
+          history = git(
+              "log",
+              "--first-parent",
+              "--diff-filter=A",
+              "--format=%H",
+              "--",
+              workflow
+          ).splitlines()
+
+          if not history:
+              raise RuntimeError(
+                  "Version baseline could not be found."
+              )
+
+          baseline = history[-1]
+
+          baseline_data = json.loads(
+              git(
+                  "show",
+                  baseline + ":version.json"
+              )
+          )
+
+          baseline_version = baseline_data["version"]
+
+          if not re.fullmatch(
+              r"\d+\.\d+\.\d+",
+              baseline_version
+          ):
+              raise RuntimeError(
+                  "Invalid baseline version."
+              )
+
+          major, minor, patch = map(
+              int,
+              baseline_version.split(".")
+          )
+
+          commits = git(
+              "rev-list",
+              "--first-parent",
+              "--reverse",
+              baseline + "..HEAD"
+          ).splitlines()
+
+          for commit in commits:
+
+              message = git(
+                  "show",
+                  "-s",
+                  "--format=%B",
+                  commit
+              ).lower()
+
+              if "[skip version]" in message:
+                  continue
+
+              changed_files = git(
+                  "diff",
+                  "--name-only",
+                  commit + "^1",
+                  commit,
+                  "--",
+                  *application_files
+              ).splitlines()
+
+              if "[major]" in message:
+
+                  major += 1
+                  minor = 0
+                  patch = 0
+
+              elif "[minor]" in message:
+
+                  minor += 1
+                  patch = 0
+
+              elif changed_files:
+
+                  patch += 1
+
+          version = f"{major}.{minor}.{patch}"
+
+          output = Path("_site")
+
+          output.mkdir(exist_ok=True)
+
+          for filename in application_files:
+
+              shutil.copy2(
+                  filename,
+                  output / filename
+              )
+
+          html_path = output / "index.html"
+
+          html = html_path.read_text(
+              encoding="utf-8"
+          )
+
+          html, replacements = re.subn(
+              r"""const\s+APP_VERSION\s*=\s*["']\d+\.\d+\.\d+["']""",
+              f'const APP_VERSION = "{version}"',
+              html
+          )
+
+          if replacements != 1:
+              raise RuntimeError(
+                  "Expected exactly one APP_VERSION constant."
+              )
+
+          html_path.write_text(
+              html,
+              encoding="utf-8"
+          )
+
+          version_path = output / "version.json"
+
+          version_path.write_text(
+              json.dumps(
+                  {"version": version},
+                  indent=4
+              ) + "\n",
+              encoding="utf-8"
+          )
+
+          print(
+              f"Baseline version: {baseline_version}"
+          )
+
+          print(
+              f"Deployment version: {version}"
+          )
+
+          PYTHON
+
+      - name: Upload application
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: "_site"
+
+      - name: Deploy application
+        id: deployment
+        uses: actions/deploy-pages@v4
