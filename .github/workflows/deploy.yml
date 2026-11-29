@@ -18,13 +18,9 @@ concurrency:
 
 jobs:
 
-  deploy:
+  build:
 
     runs-on: ubuntu-latest
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
 
@@ -206,6 +202,18 @@ jobs:
           name: github-pages
           path: "_site"
           retention-days: 1
+
+  deploy:
+
+    needs: build
+
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
 
       - name: Deploy application
         id: deployment
