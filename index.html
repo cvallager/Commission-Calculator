@@ -378,7 +378,20 @@ footer {
     font-size: 11px;
     color: var(--muted);
 }
-    
+
+.update-notice {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.update-notice button {
+    margin-top: 12px;
+}
+
 @media (max-width: 480px) {
 
     body {
@@ -411,6 +424,29 @@ footer {
 
 <div class="container">
 
+<!-- APPLICATION UPDATE -->
+
+<div id="updateNotice"
+     class="update-notice"
+     role="status"
+     hidden>
+
+    A new version is available
+
+    <div>
+
+        <button id="updateButton"
+                class="primary"
+                type="button">
+
+            Update
+
+        </button>
+
+    </div>
+
+</div>
+
 <!-- CALCULATOR VIEW -->
 
 <main id="calculatorView">
@@ -422,13 +458,6 @@ footer {
                 aria-pressed="true">
             Commission
         </button>
-
-        <button id="roadmapTab"
-                aria-pressed="false">
-            Roadmap
-        </button>
-
-    </div>
 
     <!-- STATE SELECTION -->
 
@@ -769,7 +798,7 @@ footer {
     Actual paycheck withholding may differ. This calculator
     does not collect or transmit your inputs.
 
-<div class="version">Version 1.0.3</div>
+<div class="version" id="appVersion"></div>
     
 </footer>
 
@@ -780,6 +809,11 @@ footer {
 "use strict";
 
 const $ = id => document.getElementById(id);
+
+const APP_VERSION = "1.0.3";
+
+$("appVersion").textContent =
+    "Version " + APP_VERSION;
 
 // STATE TAX ESTIMATES
 
@@ -2336,6 +2370,116 @@ $("goal").addEventListener("keydown", event => {
 
 });
 
+// AUTOMATIC UPDATE DETECTION
+
+function isNewerVersion(latest, current) {
+
+    const latestParts =
+        latest.split(".").map(Number);
+
+    const currentParts =
+        current.split(".").map(Number);
+
+    for (let i = 0; i < 3; i++) {
+
+        if (latestParts[i] > currentParts[i]) {
+
+            return true;
+
+        }
+
+        if (latestParts[i] < currentParts[i]) {
+
+            return false;
+
+        }
+
+    }
+
+    return false;
+
+}
+
+async function checkForUpdate() {
+
+    try {
+
+        const response = await fetch(
+            "./version.json?t=" + Date.now(),
+            {
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (
+            typeof data.version !== "string" ||
+            !/^\d+\.\d+\.\d+$/.test(data.version)
+        ) {
+
+            return;
+
+        }
+
+        $("updateNotice").hidden =
+            !isNewerVersion(
+                data.version,
+                APP_VERSION
+            );
+
+    } catch {
+
+        // Update checks must not interrupt
+        // normal calculator functionality.
+
+    }
+
+}
+
+$("updateButton").addEventListener("click", () => {
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.set(
+        "refresh",
+        Date.now().toString()
+    );
+
+    window.location.replace(url.toString());
+
+});
+
+// CHECK FOR UPDATES ON LAUNCH
+
+checkForUpdate();
+
+// CHECK FOR UPDATES EVERY FIVE MINUTES
+
+setInterval(
+    checkForUpdate,
+    300000
+);
+
+// CHECK WHEN RETURNING TO THE APPLICATION
+
+document.addEventListener(
+    "visibilitychange",
+    () => {
+
+        if (
+            document.visibilityState === "visible"
+        ) {
+
+            checkForUpdate();
+
+        }
+
+    }
+);
+    
 </script>
 
 </body>
