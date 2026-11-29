@@ -431,7 +431,9 @@ footer {
      role="status"
      hidden>
 
-    A new version is available
+    <div id="updateMessage">
+        A new version is available
+    </div>
 
     <div>
 
@@ -465,8 +467,6 @@ footer {
         </button>
 
     </div>
-
-    <!-- STATE SELECTION -->
 
     <!-- STATE SELECTION -->
 
@@ -2381,6 +2381,12 @@ $("goal").addEventListener("keydown", event => {
 
 // AUTOMATIC UPDATE DETECTION
 
+let availableVersion = null;
+
+let updateInProgress = false;
+
+let updateCheckInProgress = false;
+
 function isNewerVersion(latest, current) {
 
     const latestParts =
@@ -2411,6 +2417,13 @@ function isNewerVersion(latest, current) {
 
 async function checkForUpdate() {
 
+    if (
+        updateInProgress ||
+        updateCheckInProgress
+    ) return;
+
+    updateCheckInProgress = true;
+
     try {
 
         const response = await fetch(
@@ -2433,33 +2446,156 @@ async function checkForUpdate() {
 
         }
 
-        $("updateNotice").hidden =
-            !isNewerVersion(
+        if (updateInProgress) return;
+
+        if (
+            isNewerVersion(
                 data.version,
                 APP_VERSION
-            );
+            )
+        ) {
+
+            availableVersion = data.version;
+
+            $("updateNotice").hidden = false;
+
+        } else {
+
+            availableVersion = null;
+
+            $("updateNotice").hidden = true;
+
+            $("updateMessage").textContent =
+                "A new version is available";
+
+        }
 
     } catch {
 
-        // Update checks must not interrupt
-        // normal calculator functionality.
+        // Failed update checks must not
+        // interrupt calculator functionality.
+
+    } finally {
+
+        updateCheckInProgress = false;
 
     }
 
 }
 
-$("updateButton").addEventListener("click", () => {
+// INSTALL AVAILABLE UPDATE
 
-    const url = new URL(window.location.href);
+$("updateButton").addEventListener(
+    "click",
+    async () => {
 
-    url.searchParams.set(
-        "refresh",
-        Date.now().toString()
-    );
+        if (
+            updateInProgress ||
+            !availableVersion
+        ) return;
 
-    window.location.replace(url.toString());
+        updateInProgress = true;
 
-});
+        const targetVersion = availableVersion;
+
+        const button = $("updateButton");
+
+        const message = $("updateMessage");
+
+        button.disabled = true;
+
+        button.textContent = "Updating...";
+
+        message.textContent =
+            "Checking for the latest version...";
+
+        try {
+
+            const url = new URL(
+                "./index.html",
+                window.location.href
+            );
+
+            url.searchParams.set(
+                "version",
+                targetVersion
+            );
+
+            url.searchParams.set(
+                "refresh",
+                Date.now().toString()
+            );
+
+            const response = await fetch(
+                url.toString(),
+                {
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Unable to retrieve update"
+                );
+
+            }
+
+            const html = await response.text();
+
+            const versionMatch = html.match(
+                /const\s+APP_VERSION\s*=\s*["'](\d+\.\d+\.\d+)["']/
+            );
+
+            if (!versionMatch) {
+
+                throw new Error(
+                    "Unable to verify update"
+                );
+
+            }
+
+            const downloadedVersion =
+                versionMatch[1];
+
+            if (
+                isNewerVersion(
+                    targetVersion,
+                    downloadedVersion
+                )
+            ) {
+
+                message.textContent =
+                    "Update is not available yet. Try again shortly.";
+
+                return;
+
+            }
+
+            message.textContent =
+                "Loading the latest version...";
+
+            window.location.replace(
+                url.toString()
+            );
+
+        } catch {
+
+            message.textContent =
+                "Unable to install update. Please try again.";
+
+        } finally {
+
+            updateInProgress = false;
+
+            button.disabled = false;
+
+            button.textContent = "Update";
+
+        }
+
+    }
+);
 
 // CHECK FOR UPDATES ON LAUNCH
 
