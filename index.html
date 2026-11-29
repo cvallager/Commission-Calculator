@@ -205,6 +205,17 @@ label {
     font-weight: 550;
 }
 
+.required {
+    color: #B85C60;
+}
+
+.optional {
+    color: var(--muted);
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
 .check-row {
     display: flex;
     justify-content: space-between;
@@ -408,7 +419,9 @@ footer {
 
     <div class="panel">
 
-        <label for="state">State</label>
+        <label for="state">
+    State <span class="required">*</span>
+        </label>
 
         <select id="state">
             <option value="">Select your state</option>
@@ -422,7 +435,9 @@ footer {
 
         <div class="panel">
 
-            <label for="gp">Monthly Gross Profit</label>
+            <label for="gp">
+                Monthly Gross Profit <span class="required">*</span>
+            </label>
 
             <input type="text"
                    id="gp"
@@ -492,7 +507,9 @@ footer {
 
         <div class="panel">
 
-            <label for="goal">Commission Goal</label>
+            <label for="goal">
+                 Commission Goal <span class="required">*</span>
+            </label>
 
             <input type="text"
                    id="goal"
@@ -517,14 +534,18 @@ footer {
 
             <hr>
 
-                <label for="currentGP">Current GP (optional)</label>
+                <label for="currentGP">
+                    Current GP <span class="optional">(optional)</span>
+                </label>
                 
                 <input type="text"
                        id="currentGP"
                        inputmode="decimal"
                        autocomplete="off">
                 
-                <h3>Achieved targets (optional)</h3>
+                <h3>
+                    Achieved targets <span class="optional">(optional)</span>
+                </h3>
                 
                 <label class="check-row">
                     PGA/BYOD
@@ -536,7 +557,9 @@ footer {
                     <input type="checkbox" id="roadmapFwa">
                 </label>
                 
-                <h3>Achieved escalators (optional)</h3>
+                <h3>
+                    Achieved escalators <span class="optional">(optional)</span>
+                </h3>
                 
                 <label class="check-row">
                     Accessory GP/Unit ≥ $75
