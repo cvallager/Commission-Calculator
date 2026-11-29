@@ -1899,10 +1899,18 @@ function animateDropdowns(container) {
     let html =
         '<div class="result">' +
         '<div class="muted">' +
-        'Minimum monthly GP required' +
+        (
+            hasProgress
+                ? 'Minimum additional GP required'
+                : 'Minimum monthly GP required'
+        ) +
         '</div>' +
         '<div class="big">' +
-        money(results[0].gp) +
+        money(
+            hasProgress
+                ? results[0].additionalGP
+                : results[0].gp
+        ) +
         '</div>' +
         '<div class="muted">' +
         results.length +
@@ -1913,8 +1921,23 @@ function animateDropdowns(container) {
                 ? "Per-paycheck commission goal"
                 : "Monthly commission goal",
             money(goal)
-        ) +
-        '</div>';
+        );
+
+    if (hasProgress) {
+
+        html += line(
+            "Current GP",
+            money(currentGP)
+        );
+
+        html += line(
+            "Minimum total GP required",
+            money(results[0].gp)
+        );
+
+    }
+
+    html += '</div>';
 
     results.forEach((route, index) => {
 
@@ -1927,6 +1950,27 @@ function animateDropdowns(container) {
                 ? "2+"
                 : route.escalators;
 
+        const requirementsLabel = hasProgress
+
+            ? route.additionalTargets +
+                (
+                    route.additionalTargets === 1
+                        ? ' additional target'
+                        : ' additional targets'
+                ) +
+                ' · ' +
+                route.additionalEscalators +
+                (
+                    route.additionalEscalators === 1
+                        ? ' additional escalator'
+                        : ' additional escalators'
+                )
+
+            : route.targets +
+                ' targets · ' +
+                escalatorLabel +
+                ' escalators';
+
         html += '<details ' +
             (index === 0 ? 'open' : '') +
             '>';
@@ -1937,28 +1981,35 @@ function animateDropdowns(container) {
             route.rate +
             '% CP</strong><br>' +
             '<span class="muted">' +
-            route.targets +
-            ' targets · ' +
-            escalatorLabel +
-            ' escalators</span></summary>';
+            requirementsLabel +
+            '</span></summary>';
 
-        html += '<hr>';
+                html += '<hr>';
 
-        html += line(
-            "Net monthly commission",
-            result.net === null
-                ? "Select a state."
-                : money(result.net)
+        if (hasProgress) {
+
+            html += line(
+                "Additional GP required",
+                money(route.additionalGP)
+            );
+
+        }
+
+            html += line(
+                "Net monthly commission",
+                result.net === null
+                    ? "Select a state."
+                    : money(result.net)
         );
 
-        html += line(
-            "Net per paycheck",
-            result.net === null
-                ? "Select a state."
-                : money(monthlyToPaycheck(result.net))
+            html += line(
+                "Net per paycheck",
+                result.net === null
+                    ? "Select a state."
+                    : money(monthlyToPaycheck(result.net))
         );
 
-                html += '</details>';
+            html += '</details>';
 
     });
 
