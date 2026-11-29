@@ -824,6 +824,45 @@ const APP_VERSION = "1.0.6";
 $("appVersion").textContent =
     "Version " + APP_VERSION;
 
+// LOCAL PREFERENCES
+
+const preferenceKeys = {
+
+    state: "commissionCalculator.state",
+
+    period: "commissionCalculator.period"
+
+};
+
+function savePreference(key, value) {
+
+    try {
+
+        localStorage.setItem(key, value);
+
+    } catch {
+
+        // Storage failure must not interrupt
+        // calculator functionality.
+
+    }
+
+}
+
+function loadPreference(key) {
+
+    try {
+
+        return localStorage.getItem(key);
+
+    } catch {
+
+        return null;
+
+    }
+
+}
+    
 // STATE TAX ESTIMATES
 
 // 2026 STATE INCOME TAX BRACKETS
@@ -1307,6 +1346,35 @@ Object.keys(states).sort().forEach(name => {
     $("state").appendChild(option);
 
 });
+
+// RESTORE LOCAL PREFERENCES
+
+const savedState =
+    loadPreference(preferenceKeys.state);
+
+if (
+    savedState !== null &&
+    Object.prototype.hasOwnProperty.call(
+        states,
+        savedState
+    )
+) {
+
+    $("state").value = savedState;
+
+}
+
+const savedPeriod =
+    loadPreference(preferenceKeys.period);
+
+if (
+    savedPeriod === "1" ||
+    savedPeriod === "2"
+) {
+
+    $("period").value = savedPeriod;
+
+}
 
 // CURRENCY FORMATTING
 
@@ -2134,7 +2202,16 @@ function clearErrors() {
 
 // STATE SELECTION
 
-$("state").addEventListener("change", clearErrors);
+$("state").addEventListener("change", () => {
+
+    savePreference(
+        preferenceKeys.state,
+        $("state").value
+    );
+
+    clearErrors();
+
+});
     
 // FORMAT INPUTS
 
@@ -2169,10 +2246,16 @@ $("currentGP").addEventListener("input", () => {
 
     });
     
-$("period").addEventListener(
-    "change",
-    clearErrors
-);
+$("period").addEventListener("change", () => {
+
+    savePreference(
+        preferenceKeys.period,
+        $("period").value
+    );
+
+    clearErrors();
+
+});
 
 // CALCULATE BUTTON
 
